@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora de Impressão 3D</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Transição suave do acordeão */
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease-in-out, opacity 0.3s ease-in-out;
+      opacity: 0;
+    }
+    .accordion-content.open {
+      max-height: 2200px;
+      opacity: 1;
+    }
+
+    /* Barra de rolagem discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Toast discreto de confirmação (substitui alert/confirm) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div id="toast-box" class="bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 border border-slate-700">
+      <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toast-message">Ação concluída!</span>
+    </div>
+  </div>
+
+  <!-- Cabeçalho -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+            <line x1="12" y1="22.08" x2="12" y2="12"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-tight">
+            Calculadora de Impressão 3D
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500">
+            Precificação real por dentro (gross-up) com suporte multicolor
+          </p>
+        </div>
+      </div>
+      <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        Salvo automaticamente
+      </span>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- ===================================== -->
+      <!-- COLUNA ESQUERDA: Entradas             -->
+      <!-- ===================================== -->
+      <div class="lg:col-span-6 space-y-5">
+
+        <!-- Card: Filamentos (Multicolor AMS / CFS) -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+              Dados da peça e material
+            </h2>
+            <span class="text-[11px] font-medium text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-100">
+              Tempo real
+            </span>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Container dinâmico de todos os filamentos -->
+            <div id="filaments-container" class="space-y-3"></div>
+
+            <!-- Resumo de Peso e Custo Total (exibido com 2+ filamentos) -->
+            <div id="multi-filament-summary" class="hidden flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-blue-50/80 border border-blue-100 text-xs">
+              <div class="flex items-center gap-1.5 text-blue-900 font-semibold">
+                <span>Peso total (<span id="total-filaments-count">2</span> cores):</span>
+                <span id="total-filaments-weight" class="font-bold text-blue-700">0 g</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-blue-900 font-semibold">
+                <span>Custo total dos filamentos:</span>
+                <span id="total-filaments-cost" class="font-bold text-blue-700">R$ 0,00</span>
+              </div>
+            </div>
+
+            <!-- Botão Adicionar Filamento (AMS / CFS) -->
+            <button id="btn-add-filament" type="button"
+              class="w-full py-3 px-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/40 text-slate-600 hover:text-blue-700 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+              </svg>
+              + Adicionar filamento (AMS / CFS)
+            </button>
+
+            <!-- Tempo de impressão: Horas e Minutos -->
+            <div class="pt-1">
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Tempo de impressão
+              </label>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="flex rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-600 transition">
+                  <input id="horas" type="text" inputmode="decimal" value="2" placeholder="0"
+                    class="w-full min-w-0 px-3 py-2.5 text-sm font-medium text-slate-900 focus:outline-none" />
+                  <span class="inline-flex items-center px-3 bg-slate-100 border-l border-slate-200 text-xs font-semibold text-slate-500 select-none">
+                    horas
+                  </span>
+                </div>
+                <div class="flex rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-600 transition">
+                  <input id="minutos" type="text" inputmode="decimal" value="30" placeholder="0"
+                    class="w-full min-w-0 px-3 py-2.5 text-sm font-medium text-slate-900 focus:outline-none" />
+                  <span class="inline-flex items-center px-3 bg-slate-100 border-l border-slate-200 text-xs font-semibold text-slate-500 select-none">
+                    min
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Card: Acordeão Configurações Avançadas -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <button id="accordion-toggle" type="button"
+            class="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left hover:bg-slate-50 transition-colors cursor-pointer">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+              </span>
+              <div>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">
+                  Configurações Avançadas
+                </h2>
+                <p class="text-[11px] sm:text-xs text-slate-500">
+                  Energia, depreciação, falhas, mão de obra, embalagem, margem e imposto
+                </p>
+              </div>
+            </div>
+            <svg id="accordion-icon" class="w-5 h-5 text-slate-400 transform transition-transform duration-300 shrink-0"
+              fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <div id="accordion-body" class="accordion-content border-t border-slate-100">
+            <div class="p-5 sm:p-6 space-y-5">
+
+              <!-- Energia -->
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-3">
+                  Energia Elétrica
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label for="potenciaW" class="block text-xs font-medium text-slate-700 mb-1">Consumo de energia (W)</label>
+                    <input id="potenciaW" type="text" inputmode="decimal" value="150"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 outline-none" />
+                  </div>
+                  <div>
+                    <label for="tarifaKwh" class="block text-xs font-medium text-slate-700 mb-1">Tarifa (R$/kWh)</label>
+                    <input id="tarifaKwh" type="text" inputmode="decimal" value="0.90"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 outline-none" />
+                  </div>
+                </div>
+              </div>
+
+              <hr class="border-slate-100" />
+
+              <!-- Depreciação -->
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-3">
+                  Depreciação e Falhas
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label for="depreciacaoHora" class="block text-xs font-medium text-slate-700 mb-1">Depreciação da impressora (R$/hora)</label>
+                    <input id="depreciacaoHora" type="text" inputmode="decimal" value="0.60"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 outline-none" />
+                  </div>
+                  <div>
+                    <label for="taxaFalha" class="block text-xs font-medium text-slate-700 mb-1">Taxa de falhas (%)</label>
+                    <input id="taxaFalha" type="text" inputmode="decimal" value="5"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 outline-none" />
+                  </div>
+                </div>
+              </div>
+
+              <hr class="border-slate-100" />
+
+              <!-- Mão de obra -->
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-3">
+                  Mão de Obra e Embalagem
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div>
+                    <label for="maoDeObraHora" class="block text-xs font-medium text-slate-700 mb-1">Mão de obra (R$/hora)</label>
+                    <input id="maoDeObraHora" type="text" inputmode="decimal" value="30"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 outline-none" />
+                  </div>
+                  <div>
+                    <label for="maoDeObraMin" class="block text-xs font-medium text-slate-700 mb-1">Tempo de trabalho (min)</label>
+                    <input id="maoDeObraMin" type="text" inputmode="decimal" value="10"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 outline-none" />
+                  </div>
+                  <div>
+                    <label for="embalagem" class="block text-xs font-medium text-slate-700 mb-1">Embalagem/acessórios (R$)</label>
+                    <input id="embalagem" type="text" inputmode="decimal" value="2"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 outline-none" />
+                  </div>
+                </div>
+              </div>
+
+              <hr class="border-slate-100" />
+
+              <!-- Margem & Imposto -->
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-3">
+                  Margem de Lucro e Imposto
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label for="margemLucro" class="block text-xs font-medium text-slate-700 mb-1">Margem de lucro desejada (%)</label>
+                    <input id="margemLucro" type="text" inputmode="decimal" value="30"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 outline-none" />
+                  </div>
+                  <div>
+                    <label for="imposto" class="block text-xs font-medium text-slate-700 mb-1">Imposto (%)</label>
+                    <input id="imposto" type="text" inputmode="decimal" value="0"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 outline-none" />
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ===================================== -->
+      <!-- COLUNA DIREITA: Resultados            -->
+      <!-- ===================================== -->
+      <div class="lg:col-span-6 space-y-5 lg:sticky lg:top-24">
+
+        <!-- Abas de Canais de Venda -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-2.5">
+          <div class="flex flex-wrap gap-1.5" id="channel-tabs">
+            <button type="button" data-channel="direta" class="channel-tab flex-1 min-w-[95px] px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer">
+              Venda direta
+            </button>
+            <button type="button" data-channel="shopee" class="channel-tab flex-1 min-w-[80px] px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer">
+              Shopee
+            </button>
+            <button type="button" data-channel="ml_classico" class="channel-tab flex-1 min-w-[105px] px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer">
+              Mercado Livre Clássico
+            </button>
+            <button type="button" data-channel="ml_premium" class="channel-tab flex-1 min-w-[105px] px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer">
+              Mercado Livre Premium
+            </button>
+            <button type="button" data-channel="tiktok" class="channel-tab flex-1 min-w-[95px] px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer">
+              TikTok Shop
+            </button>
+          </div>
+
+          <!-- Taxas editáveis do canal -->
+          <div class="mt-2.5 pt-2.5 px-2 pb-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-500 font-medium">Taxa percentual:</span>
+              <input id="canalComissao" type="text" inputmode="decimal"
+                class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-800 text-right focus:outline-none focus:border-blue-500" />
+              <span class="text-slate-400">%</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-500 font-medium">Tarifa fixa:</span>
+              <span class="text-slate-400">R$</span>
+              <input id="canalFixo" type="text" inputmode="decimal"
+                class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-800 text-right focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Principal de Destaque -->
+        <section class="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl shadow-lg shadow-blue-600/20 p-5 sm:p-6 text-white relative overflow-hidden">
+          <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10 pointer-events-none"></div>
+          <div class="absolute -left-6 -bottom-10 w-24 h-24 rounded-full bg-black/10 pointer-events-none"></div>
+
+          <div class="relative z-10">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div>
+                <p id="res-canal-label" class="text-xs sm:text-sm font-medium text-blue-100">
+                  Preço de venda sugerido · Venda direta
+                </p>
+                <div id="res-preco" class="text-4xl sm:text-5xl font-extrabold tracking-tight mt-1">
+                  R$ 0,00
+                </div>
+              </div>
+
+              <button id="btn-copy" type="button"
+                class="inline-flex items-center justify-center gap-1.5 bg-white text-blue-700 hover:bg-blue-50 font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-sm transition cursor-pointer shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                Copiar orçamento para o WhatsApp
+              </button>
+            </div>
+
+            <!-- Aviso claro quando taxa + imposto + margem >= 99% -->
+            <div id="error-banner" class="hidden mt-3 bg-red-500/95 text-white text-xs font-medium px-3 py-2 rounded-xl border border-red-300/30">
+              Atenção: a soma de taxa do canal + imposto + margem de lucro atingiu ou ultrapassou 99%. Reduza os percentuais para calcular um preço válido.
+            </div>
+
+            <!-- Métricas resumidas -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-5 pt-4 border-t border-white/20">
+              <div class="bg-black/15 rounded-xl p-2.5">
+                <span class="block text-[10px] uppercase tracking-wider text-blue-100">Custo produção</span>
+                <span id="res-custo" class="text-sm font-bold">R$ 0,00</span>
+              </div>
+              <div class="bg-black/15 rounded-xl p-2.5">
+                <span class="block text-[10px] uppercase tracking-wider text-blue-100">Taxas / imposto</span>
+                <span id="res-taxas" class="text-sm font-bold">R$ 0,00</span>
+              </div>
+              <div class="bg-black/15 rounded-xl p-2.5">
+                <span class="block text-[10px] uppercase tracking-wider text-blue-100">Lucro líquido</span>
+                <span id="res-lucro" class="text-sm font-bold text-emerald-300">R$ 0,00</span>
+              </div>
+              <div class="bg-black/15 rounded-xl p-2.5">
+                <span class="block text-[10px] uppercase tracking-wider text-blue-100">Margem real</span>
+                <span id="res-margem" class="text-sm font-bold">0,0%</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Gráfico de Rosca (Chart.js) + Divisão de Custos -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">
+              Divisão dos custos de produção
+            </h3>
+            <span id="chart-total-label" class="text-xs font-semibold text-slate-500">Total: R$ 0,00</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
+            <div class="sm:col-span-5 relative flex items-center justify-center h-48">
+              <canvas id="costChart"></canvas>
+              <div id="chart-fallback" class="hidden text-center text-xs text-slate-400 px-3 py-4 rounded-xl bg-slate-50 border border-slate-200">
+                Gráfico indisponível no momento (verifique sua conexão). Os valores detalhados seguem ao lado.
+              </div>
+            </div>
+            <div class="sm:col-span-7 space-y-2 text-xs" id="cost-breakdown-list">
+              <!-- Preenchido via JS -->
+            </div>
+          </div>
+
+          <p class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 leading-relaxed">
+            <strong>Fórmula gross-up (por dentro):</strong> Preço Final = (Custo de Produção + Tarifa Fixa) ÷ (1 − (Taxa% + Imposto% + Margem%) / 100). Assim, ao descontar as taxas sobre o valor de venda, seu lucro líquido permanece exatamente na margem desejada.
+          </p>
+        </section>
+
+        <!-- Tabela Comparativa entre Canais -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <h3 class="text-sm sm:text-base font-bold text-slate-900 mb-3">
+            Comparativo entre canais de venda
+          </h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider">
+                  <th class="py-2 pr-2 font-semibold">Canal</th>
+                  <th class="py-2 px-2 font-semibold text-right">Custo</th>
+                  <th class="py-2 px-2 font-semibold text-right">Taxas</th>
+                  <th class="py-2 px-2 font-semibold text-right">Preço sugerido</th>
+                  <th class="py-2 pl-2 font-semibold text-right">Lucro</th>
+                </tr>
+              </thead>
+              <tbody id="comparison-tbody" class="divide-y divide-slate-100">
+                <!-- Preenchido via JS -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 pt-2 text-center text-xs text-slate-400">
+    Calculadora de Impressão 3D • Todos os cálculos são feitos localmente no seu navegador
+  </footer>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      'use strict';
+
+      // =======================================================================
+      // 1. CONSTANTES E ESTADO PADRÃO
+      // =======================================================================
+      const STORAGE_KEY = 'calc_3d_pro_index_v1';
+
+      const MATERIAL_OPTIONS = [
+        { value: 'pla',      label: 'PLA',      preco: 90  },
+        { value: 'petg',     label: 'PETG',     preco: 110 },
+        { value: 'abs',      label: 'ABS',      preco: 100 },
+        { value: 'tpu',      label: 'TPU',      preco: 130 },
+        { value: 'asa',      label: 'ASA',      preco: 125 },
+        { value: 'pla_silk', label: 'PLA Silk', preco: 120 },
+        { value: 'nylon',    label: 'Nylon',    preco: 220 },
+        { value: 'outro',    label: 'Outro',    preco: 100 },
+      ];
+
+      const FILAMENT_COLOR_PRESETS = [
+        { name: 'Branco',       hex: '#ffffff' },
+        { name: 'Preto',        hex: '#1e293b' },
+        { name: 'Cinza',        hex: '#94a3b8' },
+        { name: 'Vermelho',     hex: '#ef4444' },
+        { name: 'Azul',         hex: '#2563eb' },
+        { name: 'Verde',        hex: '#16a34a' },
+        { name: 'Amarelo',      hex: '#eab308' },
+        { name: 'Laranja',      hex: '#f97316' },
+        { name: 'Roxo',         hex: '#9333ea' },
+        { name: 'Rosa',         hex: '#ec4899' },
+        { name: 'Marrom',       hex: '#78350f' },
+        { name: 'Dourado',      hex: '#d97706' },
+        { name: 'Prata',        hex: '#cbd5e1' },
+        { name: 'Transparente', hex: '#e0f2fe' },
+      ];
+
+      const CHANNEL_KEYS = ['direta', 'shopee', 'ml_classico', 'ml_premium', 'tiktok'];
+
+      const DEFAULT_STATE = {
+        filaments: [
+          {
+            material: 'pla',
+            peso: '50',
+            precoKg: '90',
+            customPrice: false,
+            colorHex: '#2563eb',
+            colorName: 'Azul',
+          },
+        ],
+        horas: '2',
+        minutos: '30',
+        potenciaW: '150',
+        tarifaKwh: '0.90',
+        depreciacaoHora: '0.60',
+        taxaFalha: '5',
+        maoDeObraHora: '30',
+        maoDeObraMin: '10',
+        embalagem: '2',
+        margemLucro: '30',
+        imposto: '0',
+        activeChannel: 'direta',
+        channels: {
+          direta:      { name: 'Venda direta',           comissao: '0',  fixo: '0' },
+          shopee:      { name: 'Shopee',                 comissao: '20', fixo: '4' },
+          ml_classico: { name: 'Mercado Livre Clássico', comissao: '12', fixo: '6' },
+          ml_premium:  { name: 'Mercado Livre Premium',  comissao: '17', fixo: '6' },
+          tiktok:      { name: 'TikTok Shop',            comissao: '10', fixo: '2' },
+        },
+      };
+
+      const SIMPLE_FIELD_IDS = [
+        'horas',
+        'minutos',
+        'potenciaW',
+        'tarifaKwh',
+        'depreciacaoHora',
+        'taxaFalha',
+        'maoDeObraHora',
+        'maoDeObraMin',
+        'embalagem',
+        'margemLucro',
+        'imposto',
+      ];
+
+      let state = loadState();
+      let chartInstance = null;
+      let toastTimer = null;
+
+      // =======================================================================
+      // 2. UTILITÁRIOS SEGUROS (PARSE, FORMATAÇÃO, STORAGE, TOAST)
+      // =======================================================================
+      function cloneDefaultState() {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+
+      /**
+       * Converte texto com vírgula ou ponto para número válido >= 0.
+       * Evita NaN, Infinity, strings vazias e valores negativos.
+       */
+      function parseNum(val, fallback) {
+        const fb = typeof fallback === 'number' && Number.isFinite(fallback) ? Math.max(0, fallback) : 0;
+        if (val === null || val === undefined) return fb;
+        const cleaned = String(val).trim().replace(/\s+/g, '').replace(',', '.');
+        if (cleaned === '') return fb;
+        const num = Number(cleaned);
+        if (!Number.isFinite(num) || num < 0) return fb;
+        return num;
+      }
+
+      function fmtBRL(value) {
+        const safe = Number.isFinite(value) ? value : 0;
+        try {
+          return safe.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        } catch (err) {
+          return 'R$ ' + safe.toFixed(2).replace('.', ',');
+        }
+      }
+
+      function fmtPct(value) {
+        const safe = Number.isFinite(value) ? value : 0;
+        return safe.toFixed(1).replace('.', ',') + '%';
+      }
+
+      function getMaterialInfo(value) {
+        return MATERIAL_OPTIONS.find(function (m) { return m.value === value; }) || MATERIAL_OPTIONS[0];
+      }
+
+      function showToast(message) {
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toast-message');
+        if (!toast || !toastMessage) return;
+
+        toastMessage.textContent = message;
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        toast.classList.add('translate-y-0', 'opacity-100');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toast.classList.add('translate-y-20', 'opacity-0');
+          toast.classList.remove('translate-y-0', 'opacity-100');
+        }, 2800);
+      }
+
+      function loadState() {
+        const base = cloneDefaultState();
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return base;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return base;
+
+          // Carrega campos simples com validação
+          SIMPLE_FIELD_IDS.forEach(function (id) {
+            if (parsed[id] !== undefined && parsed[id] !== null) {
+              base[id] = String(parsed[id]);
+            }
+          });
+
+          // Carrega e migra filamentos com segurança
+          if (Array.isArray(parsed.filaments) && parsed.filaments.length > 0) {
+            base.filaments = parsed.filaments.map(function (f, idx) {
+              const fallbackPreset = FILAMENT_COLOR_PRESETS[(idx + 4) % FILAMENT_COLOR_PRESETS.length];
+              const mat = (f && MATERIAL_OPTIONS.some(function (m) { return m.value === f.material; }))
+                ? f.material
+                : 'pla';
+              const validHex = (f && typeof f.colorHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(f.colorHex))
+                ? f.colorHex
+                : fallbackPreset.hex;
+              const validName = (f && typeof f.colorName === 'string' && f.colorName.trim() !== '')
+                ? f.colorName
+                : fallbackPreset.name;
+
+              return {
+                material: mat,
+                peso: (f && f.peso !== undefined && f.peso !== null) ? String(f.peso) : '',
+                precoKg: (f && f.precoKg !== undefined && f.precoKg !== null)
+                  ? String(f.precoKg)
+                  : String(getMaterialInfo(mat).preco),
+                customPrice: Boolean(f && f.customPrice),
+                colorHex: validHex,
+                colorName: validName,
+              };
+            });
+          }
+
+          // Canal ativo
+          if (CHANNEL_KEYS.includes(parsed.activeChannel)) {
+            base.activeChannel = parsed.activeChannel;
+          }
+
+          // Taxas dos canais
+          if (parsed.channels && typeof parsed.channels === 'object') {
+            CHANNEL_KEYS.forEach(function (key) {
+              if (parsed.channels[key] && typeof parsed.channels[key] === 'object') {
+                if (parsed.channels[key].comissao !== undefined) {
+                  base.channels[key].comissao = String(parsed.channels[key].comissao);
+                }
+                if (parsed.channels[key].fixo !== undefined) {
+                  base.channels[key].fixo = String(parsed.channels[key].fixo);
+                }
+              }
+            });
+          }
+        } catch (err) {
+          // Caso localStorage esteja bloqueado ou corrompido, usa estado padrão
+          return cloneDefaultState();
+        }
+        return base;
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignora silenciosamente erros de cota ou modo privado
+        }
+      }
+
+      // =======================================================================
+      // 3. CÁLCULOS DE PRODUÇÃO E PRECIFICAÇÃO POR DENTRO (GROSS-UP)
+      // =======================================================================
+      function calculateCosts() {
+        let totalPeso = 0;
+        let custoMaterial = 0;
+
+        state.filaments.forEach(function (f) {
+          const peso = parseNum(f.peso, 0);
+          const precoKg = parseNum(f.precoKg, 0);
+          totalPeso += peso;
+          custoMaterial += (peso / 1000) * precoKg;
+        });
+
+        const horas = parseNum(state.horas, 0);
+        const minutos = parseNum(state.minutos, 0);
+        const totalHoras = horas + (minutos / 60);
+
+        const potenciaW = parseNum(state.potenciaW, 0);
+        const tarifaKwh = parseNum(state.tarifaKwh, 0);
+        const custoEnergia = (potenciaW / 1000) * totalHoras * tarifaKwh;
+
+        const depreciacaoHora = parseNum(state.depreciacaoHora, 0);
+        const custoDepreciacao = depreciacaoHora * totalHoras;
+
+        const taxaFalhaPct = parseNum(state.taxaFalha, 0);
+        const baseFalha = custoMaterial + custoEnergia + custoDepreciacao;
+        const custoFalhas = baseFalha * (taxaFalhaPct / 100);
+
+        const maoDeObraHora = parseNum(state.maoDeObraHora, 0);
+        const maoDeObraMin = parseNum(state.maoDeObraMin, 0);
+        const custoMaoDeObra = (maoDeObraMin / 60) * maoDeObraHora;
+
+        const custoEmbalagem = parseNum(state.embalagem, 0);
+
+        const custoProducao =
+          custoMaterial +
+          custoEnergia +
+          custoDepreciacao +
+          custoFalhas +
+          custoMaoDeObra +
+          custoEmbalagem;
+
+        return {
+          totalPeso: totalPeso,
+          totalHoras: totalHoras,
+          custoMaterial: custoMaterial,
+          custoEnergia: custoEnergia,
+          custoDepreciacao: custoDepreciacao,
+          custoFalhas: custoFalhas,
+          custoMaoDeObra: custoMaoDeObra,
+          custoEmbalagem: custoEmbalagem,
+          custoProducao: custoProducao,
+        };
+      }
+
+      function calculateChannelPrice(costs, channelKey) {
+        const ch = state.channels[channelKey] || state.channels.direta;
+        const comissaoPct = parseNum(ch.comissao, 0);
+        const fixo = parseNum(ch.fixo, 0);
+        const impostoPct = parseNum(state.imposto, 0);
+        const margemPct = parseNum(state.margemLucro, 0);
+
+        const somaPct = comissaoPct + impostoPct + margemPct;
+
+        // Proteção contra divisão por zero ou denominador negativo
+        if (somaPct >= 99) {
+          return {
+            valid: false,
+            precoVenda: 0,
+            taxasTotal: 0,
+            lucroLiquido: 0,
+            margemReal: 0,
+            comissaoPct: comissaoPct,
+            fixo: fixo,
+          };
+        }
+
+        const divisor = 1 - (somaPct / 100);
+        const precoVenda = divisor > 0 ? (costs.custoProducao + fixo) / divisor : 0;
+        const valorComissao = precoVenda * (comissaoPct / 100);
+        const valorImposto = precoVenda * (impostoPct / 100);
+        const taxasTotal = valorComissao + valorImposto + fixo;
+        const lucroLiquido = precoVenda - costs.custoProducao - taxasTotal;
+        const margemReal = precoVenda > 0 ? (lucroLiquido / precoVenda) * 100 : 0;
+
+        return {
+          valid: true,
+          precoVenda: precoVenda,
+          taxasTotal: taxasTotal,
+          lucroLiquido: lucroLiquido,
+          margemReal: margemReal,
+          comissaoPct: comissaoPct,
+          fixo: fixo,
+        };
+      }
+
+      // =======================================================================
+      // 4. RENDERIZAÇÃO DOS CARDS DE FILAMENTO (MULTICOLOR AMS / CFS)
+      // =======================================================================
+      function renderFilaments() {
+        const container = document.getElementById('filaments-container');
+        if (!container) return;
+
+        container.innerHTML = '';
+
+        state.filaments.forEach(function (fil, idx) {
+          const isFirst = idx === 0;
+          const num = idx + 1;
+          const currentHex = fil.colorHex || '#2563eb';
+          const currentColorName = fil.colorName !== undefined ? fil.colorName : 'Azul';
+
+          const card = document.createElement('div');
+          card.className = isFirst
+            ? 'rounded-xl border border-slate-200 p-4 bg-slate-50/40'
+            : 'rounded-xl border border-slate-200 p-4 bg-white';
+
+          // Cabeçalho do card
+          const header = document.createElement('div');
+          header.className = 'flex items-center justify-between mb-3';
+
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'flex items-center gap-2.5 min-w-0';
+
+          const dot = document.createElement('span');
+          dot.className = 'w-4 h-4 rounded-full border border-slate-300 shadow-inner shrink-0 transition-colors';
+          dot.style.backgroundColor = currentHex;
+
+          const title = document.createElement('span');
+          title.className = 'text-sm font-bold text-slate-900 shrink-0';
+          title.textContent = 'Filamento ' + num;
+
+          const headerColorTag = document.createElement('span');
+          headerColorTag.className = 'text-xs font-medium text-slate-500 truncate';
+          headerColorTag.textContent = currentColorName.trim() ? '· ' + currentColorName.trim() : '';
+
+          titleWrap.appendChild(dot);
+          titleWrap.appendChild(title);
+          titleWrap.appendChild(headerColorTag);
+          header.appendChild(titleWrap);
+
+          if (!isFirst) {
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.title = 'Remover filamento';
+            removeBtn.setAttribute('aria-label', 'Remover Filamento ' + num);
+            removeBtn.className = 'w-7 h-7 rounded-lg border border-slate-200 hover:border-red-200 hover:bg-red-50 text-slate-500 hover:text-red-600 flex items-center justify-center transition cursor-pointer shrink-0 font-bold text-base leading-none';
+            removeBtn.textContent = '×';
+            removeBtn.addEventListener('click', function () {
+              state.filaments.splice(idx, 1);
+              renderFilaments();
+              updateUI();
+            });
+            header.appendChild(removeBtn);
+          }
+
+          card.appendChild(header);
+
+          // Corpo do card
+          const body = document.createElement('div');
+          body.className = 'space-y-3';
+
+          // Linha 1: Material + Cor
+          const topGrid = document.createElement('div');
+          topGrid.className = 'grid grid-cols-1 sm:grid-cols-12 gap-3';
+
+          // Material
+          const matWrap = document.createElement('div');
+          matWrap.className = 'sm:col-span-5';
+          const matLabel = document.createElement('label');
+          matLabel.className = 'block text-xs font-semibold text-slate-600 mb-1.5';
+          matLabel.textContent = 'Material';
+
+          const matSelect = document.createElement('select');
+          matSelect.className = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition cursor-pointer';
+
+          MATERIAL_OPTIONS.forEach(function (opt) {
+            const optionEl = document.createElement('option');
+            optionEl.value = opt.value;
+            optionEl.textContent = opt.label;
+            if (fil.material === opt.value) optionEl.selected = true;
+            matSelect.appendChild(optionEl);
+          });
+
+          matWrap.appendChild(matLabel);
+          matWrap.appendChild(matSelect);
+          topGrid.appendChild(matWrap);
+
+          // Cor do filamento
+          const colorWrap = document.createElement('div');
+          colorWrap.className = 'sm:col-span-7';
+          const colorLabel = document.createElement('label');
+          colorLabel.className = 'block text-xs font-semibold text-slate-600 mb-1.5';
+          colorLabel.textContent = 'Cor do filamento';
+
+          const colorInputGroup = document.createElement('div');
+          colorInputGroup.className = 'flex items-center rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-600 transition';
+
+          const pickerLabel = document.createElement('label');
+          pickerLabel.title = 'Escolher tom personalizado';
+          pickerLabel.className = 'relative flex items-center justify-center w-10 h-9 bg-slate-50 border-r border-slate-200 cursor-pointer shrink-0 hover:bg-slate-100 transition';
+
+          const colorSwatchPreview = document.createElement('span');
+          colorSwatchPreview.className = 'w-5 h-5 rounded-full border border-slate-300 shadow-sm pointer-events-none';
+          colorSwatchPreview.style.backgroundColor = currentHex;
+
+          const colorPicker = document.createElement('input');
+          colorPicker.type = 'color';
+          colorPicker.value = currentHex;
+          colorPicker.className = 'sr-only';
+
+          pickerLabel.appendChild(colorSwatchPreview);
+          pickerLabel.appendChild(colorPicker);
+
+          const colorNameInput = document.createElement('input');
+          colorNameInput.type = 'text';
+          colorNameInput.placeholder = 'Ex: Preto, Azul Royal, Silk Ouro';
+          colorNameInput.value = currentColorName;
+          colorNameInput.className = 'w-full min-w-0 px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none';
+
+          colorInputGroup.appendChild(pickerLabel);
+          colorInputGroup.appendChild(colorNameInput);
+          colorWrap.appendChild(colorLabel);
+          colorWrap.appendChild(colorInputGroup);
+          topGrid.appendChild(colorWrap);
+
+          body.appendChild(topGrid);
+
+          // Linha 2: Paleta rápida com 14 cores
+          const paletteWrap = document.createElement('div');
+          paletteWrap.className = 'flex flex-wrap items-center gap-1.5 pt-0.5';
+
+          const swatchButtons = [];
+
+          function syncColorVisuals(hex, name, updateInputText) {
+            fil.colorHex = hex;
+            dot.style.backgroundColor = hex;
+            colorSwatchPreview.style.backgroundColor = hex;
+            colorPicker.value = hex;
+
+            if (updateInputText) {
+              fil.colorName = name;
+              colorNameInput.value = name;
+            }
+            const cleanName = (fil.colorName || '').trim();
+            headerColorTag.textContent = cleanName ? '· ' + cleanName : '';
+
+            swatchButtons.forEach(function (item) {
+              const active = item.presetHex.toLowerCase() === hex.toLowerCase();
+              item.btn.className = active
+                ? 'w-5 h-5 rounded-full border border-slate-400 ring-2 ring-blue-500 ring-offset-1 scale-110 transition cursor-pointer shrink-0'
+                : 'w-5 h-5 rounded-full border border-slate-300 hover:scale-110 transition cursor-pointer shrink-0';
+            });
+          }
+
+          FILAMENT_COLOR_PRESETS.forEach(function (preset) {
+            const swatchBtn = document.createElement('button');
+            swatchBtn.type = 'button';
+            swatchBtn.title = preset.name;
+            swatchBtn.setAttribute('aria-label', preset.name);
+            swatchBtn.style.backgroundColor = preset.hex;
+            const isSelected = preset.hex.toLowerCase() === currentHex.toLowerCase();
+            swatchBtn.className = isSelected
+              ? 'w-5 h-5 rounded-full border border-slate-400 ring-2 ring-blue-500 ring-offset-1 scale-110 transition cursor-pointer shrink-0'
+              : 'w-5 h-5 rounded-full border border-slate-300 hover:scale-110 transition cursor-pointer shrink-0';
+
+            swatchBtn.addEventListener('click', function () {
+              syncColorVisuals(preset.hex, preset.name, true);
+              saveState();
+            });
+
+            swatchButtons.push({ btn: swatchBtn, presetHex: preset.hex });
+            paletteWrap.appendChild(swatchBtn);
+          });
+
+          body.appendChild(paletteWrap);
+
+          // Linha 3: Peso (g) e Preço (R$/kg)
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-2 gap-3';
+
+          // Peso (g)
+          const pesoWrap = document.createElement('div');
+          const pesoLabel = document.createElement('label');
+          pesoLabel.className = 'block text-xs font-semibold text-slate-600 mb-1.5';
+          pesoLabel.textContent = 'Peso';
+
+          const pesoGroup = document.createElement('div');
+          pesoGroup.className = 'flex rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-600 transition';
+
+          const pesoInput = document.createElement('input');
+          pesoInput.type = 'text';
+          pesoInput.inputMode = 'decimal';
+          pesoInput.placeholder = 'Ex: 12';
+          pesoInput.value = fil.peso;
+          pesoInput.className = 'w-full min-w-0 px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none';
+
+          const pesoBadge = document.createElement('span');
+          pesoBadge.className = 'inline-flex items-center px-3 bg-slate-100 border-l border-slate-200 text-xs font-semibold text-slate-500 select-none';
+          pesoBadge.textContent = 'g';
+
+          pesoGroup.appendChild(pesoInput);
+          pesoGroup.appendChild(pesoBadge);
+          pesoWrap.appendChild(pesoLabel);
+          pesoWrap.appendChild(pesoGroup);
+
+          // Preço (R$/kg)
+          const precoWrap = document.createElement('div');
+          const precoLabel = document.createElement('label');
+          precoLabel.className = 'block text-xs font-semibold text-slate-600 mb-1.5';
+          precoLabel.textContent = 'Preço';
+
+          const precoGroup = document.createElement('div');
+          precoGroup.className = 'flex rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-600 transition';
+
+          const precoInput = document.createElement('input');
+          precoInput.type = 'text';
+          precoInput.inputMode = 'decimal';
+          precoInput.placeholder = '90';
+          precoInput.value = fil.precoKg;
+          precoInput.className = 'w-full min-w-0 px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none';
+
+          const precoBadge = document.createElement('span');
+          precoBadge.className = 'inline-flex items-center px-2.5 bg-slate-100 border-l border-slate-200 text-xs font-semibold text-slate-500 select-none whitespace-nowrap';
+          precoBadge.textContent = 'R$/kg';
+
+          precoGroup.appendChild(precoInput);
+          precoGroup.appendChild(precoBadge);
+          precoWrap.appendChild(precoLabel);
+          precoWrap.appendChild(precoGroup);
+
+          row.appendChild(pesoWrap);
+          row.appendChild(precoWrap);
+          body.appendChild(row);
+          card.appendChild(body);
+          container.appendChild(card);
+
+          // Eventos do card
+          matSelect.addEventListener('change', function () {
+            fil.material = matSelect.value;
+            if (!fil.customPrice) {
+              const defaultPrice = String(getMaterialInfo(fil.material).preco);
+              fil.precoKg = defaultPrice;
+              precoInput.value = defaultPrice;
+            }
+            updateUI();
+          });
+
+          pesoInput.addEventListener('input', function () {
+            fil.peso = pesoInput.value;
+            updateUI();
+          });
+
+          precoInput.addEventListener('input', function () {
+            fil.precoKg = precoInput.value;
+            fil.customPrice = true;
+            updateUI();
+          });
+
+          colorPicker.addEventListener('input', function () {
+            const pickedHex = colorPicker.value;
+            const matchedPreset = FILAMENT_COLOR_PRESETS.find(function (p) {
+              return p.hex.toLowerCase() === pickedHex.toLowerCase();
+            });
+            const isEmptyOrPreset =
+              !fil.colorName ||
+              fil.colorName.trim() === '' ||
+              FILAMENT_COLOR_PRESETS.some(function (p) {
+                return p.name.toLowerCase() === fil.colorName.trim().toLowerCase();
+              });
+
+            if (matchedPreset) {
+              syncColorVisuals(pickedHex, matchedPreset.name, true);
+            } else if (isEmptyOrPreset) {
+              syncColorVisuals(pickedHex, 'Personalizada', true);
+            } else {
+              syncColorVisuals(pickedHex, fil.colorName, false);
+            }
+            saveState();
+          });
+
+          colorNameInput.addEventListener('input', function () {
+            fil.colorName = colorNameInput.value;
+            const cleanName = fil.colorName.trim();
+            headerColorTag.textContent = cleanName ? '· ' + cleanName : '';
+            saveState();
+          });
+        });
+      }
+
+      // =======================================================================
+      // 5. GRÁFICO DE ROSCA (CHART.JS) COM FALLBACK SEGURO
+      // =======================================================================
+      function updateChart(costs) {
+        const canvas = document.getElementById('costChart');
+        const fallback = document.getElementById('chart-fallback');
+        if (!canvas || !fallback) return;
+
+        if (typeof Chart === 'undefined') {
+          canvas.classList.add('hidden');
+          fallback.classList.remove('hidden');
+          return;
+        }
+
+        canvas.classList.remove('hidden');
+        fallback.classList.add('hidden');
+
+        const dataValues = [
+          Math.max(0, costs.custoMaterial),
+          Math.max(0, costs.custoEnergia),
+          Math.max(0, costs.custoDepreciacao),
+          Math.max(0, costs.custoFalhas),
+          Math.max(0, costs.custoMaoDeObra),
+          Math.max(0, costs.custoEmbalagem),
+        ];
+
+        const sum = dataValues.reduce(function (a, b) { return a + b; }, 0);
+        const labels = ['Filamento', 'Energia', 'Depreciação', 'Falhas', 'Mão de obra', 'Embalagem'];
+        const colors = ['#2563eb', '#f59e0b', '#6366f1', '#ef4444', '#10b981', '#0ea5e9'];
+
+        const chartData = sum > 0 ? dataValues : [1];
+        const chartLabels = sum > 0 ? labels : ['Sem custos'];
+        const chartColors = sum > 0 ? colors : ['#e2e8f0'];
+
+        try {
+          if (!chartInstance) {
+            const ctx = canvas.getContext('2d');
+            chartInstance = new Chart(ctx, {
+              type: 'doughnut',
+              data: {
+                labels: chartLabels,
+                datasets: [{
+                  data: chartData,
+                  backgroundColor: chartColors,
+                  borderWidth: 2,
+                  borderColor: '#ffffff',
+                }],
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '66%',
+                plugins: {
+                  legend: { display: false },
+                  tooltip: {
+                    callbacks: {
+                      label: function (context) {
+                        if (sum <= 0) return ' Sem custos informados';
+                        return ' ' + context.label + ': ' + fmtBRL(context.parsed);
+                      },
+                    },
+                  },
+                },
+              },
+            });
+          } else {
+            chartInstance.data.labels = chartLabels;
+            chartInstance.data.datasets[0].data = chartData;
+            chartInstance.data.datasets[0].backgroundColor = chartColors;
+            chartInstance.update();
+          }
+        } catch (err) {
+          canvas.classList.add('hidden');
+          fallback.classList.remove('hidden');
+        }
+      }
+
+      // =======================================================================
+      // 6. ATUALIZAÇÃO COMPLETA DA INTERFACE
+      // =======================================================================
+      function updateChannelTabsVisual() {
+        const tabs = document.querySelectorAll('.channel-tab');
+        tabs.forEach(function (tab) {
+          const isActive = tab.getAttribute('data-channel') === state.activeChannel;
+          if (isActive) {
+            tab.className = 'channel-tab flex-1 min-w-[95px] px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-blue-600 text-white shadow-sm';
+          } else {
+            tab.className = 'channel-tab flex-1 min-w-[95px] px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer text-slate-600 hover:bg-slate-100';
+          }
+        });
+      }
+
+      function updateUI() {
+        const costs = calculateCosts();
+        const activeResult = calculateChannelPrice(costs, state.activeChannel);
+        const ch = state.channels[state.activeChannel] || state.channels.direta;
+
+        // Resumo multicolor
+        const multiSummary = document.getElementById('multi-filament-summary');
+        const countEl = document.getElementById('total-filaments-count');
+        const weightEl = document.getElementById('total-filaments-weight');
+        const costEl = document.getElementById('total-filaments-cost');
+
+        if (multiSummary && countEl && weightEl && costEl) {
+          if (state.filaments.length >= 2) {
+            multiSummary.classList.remove('hidden');
+            multiSummary.classList.add('flex');
+            countEl.textContent = String(state.filaments.length);
+            weightEl.textContent = Number(costs.totalPeso.toFixed(1)).toString().replace('.', ',') + ' g';
+            costEl.textContent = fmtBRL(costs.custoMaterial);
+          } else {
+            multiSummary.classList.add('hidden');
+            multiSummary.classList.remove('flex');
+          }
+        }
+
+        // Card principal de destaque
+        const canalLabel = document.getElementById('res-canal-label');
+        const precoEl = document.getElementById('res-preco');
+        const errorBanner = document.getElementById('error-banner');
+        const custoResEl = document.getElementById('res-custo');
+        const taxasResEl = document.getElementById('res-taxas');
+        const lucroResEl = document.getElementById('res-lucro');
+        const margemResEl = document.getElementById('res-margem');
+
+        if (canalLabel) canalLabel.textContent = 'Preço de venda sugerido · ' + ch.name;
+
+        if (activeResult.valid) {
+          if (errorBanner) errorBanner.classList.add('hidden');
+          if (precoEl) precoEl.textContent = fmtBRL(activeResult.precoVenda);
+          if (custoResEl) custoResEl.textContent = fmtBRL(costs.custoProducao);
+          if (taxasResEl) taxasResEl.textContent = fmtBRL(activeResult.taxasTotal);
+          if (lucroResEl) lucroResEl.textContent = fmtBRL(activeResult.lucroLiquido);
+          if (margemResEl) margemResEl.textContent = fmtPct(activeResult.margemReal);
+        } else {
+          if (errorBanner) errorBanner.classList.remove('hidden');
+          if (precoEl) precoEl.textContent = 'Inválido';
+          if (custoResEl) custoResEl.textContent = fmtBRL(costs.custoProducao);
+          if (taxasResEl) taxasResEl.textContent = '—';
+          if (lucroResEl) lucroResEl.textContent = '—';
+          if (margemResEl) margemResEl.textContent = '—';
+        }
+
+        // Gráfico e detalhamento de custos
+        const chartTotalLabel = document.getElementById('chart-total-label');
+        if (chartTotalLabel) chartTotalLabel.textContent = 'Total: ' + fmtBRL(costs.custoProducao);
+        updateChart(costs);
+
+        const breakdownList = document.getElementById('cost-breakdown-list');
+        if (breakdownList) {
+          const items = [
+            { label: 'Filamento',   value: costs.custoMaterial,    color: '#2563eb' },
+            { label: 'Energia',     value: costs.custoEnergia,     color: '#f59e0b' },
+            { label: 'Depreciação', value: costs.custoDepreciacao, color: '#6366f1' },
+            { label: 'Falhas',      value: costs.custoFalhas,      color: '#ef4444' },
+            { label: 'Mão de obra', value: costs.custoMaoDeObra,   color: '#10b981' },
+            { label: 'Embalagem',   value: costs.custoEmbalagem,   color: '#0ea5e9' },
+          ];
+
+          breakdownList.innerHTML = items.map(function (item) {
+            const pct = costs.custoProducao > 0 ? (item.value / costs.custoProducao) * 100 : 0;
+            return (
+              '<div class="flex items-center justify-between py-1 border-b border-slate-50 last:border-b-0">' +
+                '<div class="flex items-center gap-2">' +
+                  '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:' + item.color + '"></span>' +
+                  '<span class="text-slate-600 font-medium">' + item.label + '</span>' +
+                '</div>' +
+                '<div class="flex items-center gap-2">' +
+                  '<span class="text-slate-400 text-[11px]">' + fmtPct(pct) + '</span>' +
+                  '<span class="font-bold text-slate-800 w-20 text-right">' + fmtBRL(item.value) + '</span>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('');
+        }
+
+        // Tabela comparativa
+        const tbody = document.getElementById('comparison-tbody');
+        if (tbody) {
+          tbody.innerHTML = CHANNEL_KEYS.map(function (key) {
+            const channel = state.channels[key];
+            const res = calculateChannelPrice(costs, key);
+            const isActive = key === state.activeChannel;
+            const rowClass = isActive ? 'bg-blue-50/70 font-semibold' : 'hover:bg-slate-50';
+
+            if (!res.valid) {
+              return (
+                '<tr class="' + rowClass + '">' +
+                  '<td class="py-2.5 pr-2 text-slate-800">' + channel.name + '</td>' +
+                  '<td class="py-2.5 px-2 text-right text-slate-600">' + fmtBRL(costs.custoProducao) + '</td>' +
+                  '<td class="py-2.5 px-2 text-right text-red-500" colspan="3">Percentuais ≥ 99%</td>' +
+                '</tr>'
+              );
+            }
+
+            return (
+              '<tr class="' + rowClass + '">' +
+                '<td class="py-2.5 pr-2 text-slate-800 whitespace-nowrap">' + channel.name + '</td>' +
+                '<td class="py-2.5 px-2 text-right text-slate-600 whitespace-nowrap">' + fmtBRL(costs.custoProducao) + '</td>' +
+                '<td class="py-2.5 px-2 text-right text-slate-600 whitespace-nowrap">' + fmtBRL(res.taxasTotal) + '</td>' +
+                '<td class="py-2.5 px-2 text-right font-bold text-blue-700 whitespace-nowrap">' + fmtBRL(res.precoVenda) + '</td>' +
+                '<td class="py-2.5 pl-2 text-right text-emerald-600 font-semibold whitespace-nowrap">' + fmtBRL(res.lucroLiquido) + '</td>' +
+              '</tr>'
+            );
+          }).join('');
+        }
+
+        updateChannelTabsVisual();
+        saveState();
+      }
+
+      // =======================================================================
+      // 7. COPIAR ORÇAMENTO PARA O WHATSAPP (CLIPBOARD + FALLBACK TEXTAREA)
+      // =======================================================================
+      function copyFallback(text) {
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.left = '-9999px';
+          textarea.style.top = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          textarea.setSelectionRange(0, textarea.value.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(textarea);
+          return ok;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function handleCopyQuote() {
+        const costs = calculateCosts();
+        const res = calculateChannelPrice(costs, state.activeChannel);
+        const ch = state.channels[state.activeChannel] || state.channels.direta;
+
+        if (!res.valid) {
+          showToast('Reduza as taxas/margem para gerar um orçamento válido.');
+          return;
+        }
+
+        const horas = parseNum(state.horas, 0);
+        const minutos = parseNum(state.minutos, 0);
+        const lines = ['🖨️ *Orçamento de Impressão 3D*', ''];
+
+        if (state.filaments.length === 1) {
+          const f = state.filaments[0];
+          const pesoF = parseNum(f.peso, 0);
+          const custoF = (pesoF / 1000) * parseNum(f.precoKg, 0);
+          const corF = (f.colorName || '').trim();
+          const desc = corF ? getMaterialInfo(f.material).label + ' - ' + corF : getMaterialInfo(f.material).label;
+          lines.push('📦 Material: ' + desc);
+          lines.push('⚖️ Peso: ' + pesoF + 'g (' + fmtBRL(custoF) + ')');
+        } else {
+          lines.push('🎨 Impressão Multicolor (' + state.filaments.length + ' filamentos):');
+          state.filaments.forEach(function (f, idx) {
+            const pesoF = parseNum(f.peso, 0);
+            const custoF = (pesoF / 1000) * parseNum(f.precoKg, 0);
+            const corF = (f.colorName || '').trim();
+            const desc = corF ? getMaterialInfo(f.material).label + ' - ' + corF : getMaterialInfo(f.material).label;
+            lines.push('   • Filamento ' + (idx + 1) + ' (' + desc + '): ' + pesoF + 'g — ' + fmtBRL(custoF));
+          });
+          lines.push('⚖️ Peso total: ' + Number(costs.totalPeso.toFixed(1)) + 'g');
+        }
+
+        lines.push('⏱️ Tempo estimado: ' + horas + 'h ' + minutos + 'min');
+        lines.push('🛒 Canal: ' + ch.name);
+        lines.push('💰 *Valor final: ' + fmtBRL(res.precoVenda) + '*');
+
+        const text = lines.join('\n');
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast('Orçamento copiado para o WhatsApp!');
+          }).catch(function () {
+            const ok = copyFallback(text);
+            showToast(ok ? 'Orçamento copiado para o WhatsApp!' : 'Não foi possível copiar automaticamente.');
+          });
+        } else {
+          const ok = copyFallback(text);
+          showToast(ok ? 'Orçamento copiado para o WhatsApp!' : 'Não foi possível copiar automaticamente.');
+        }
+      }
+
+      // =======================================================================
+      // 8. INICIALIZAÇÃO DE EVENTOS
+      // =======================================================================
+      function bindEvents() {
+        // Preenche e conecta os campos simples
+        SIMPLE_FIELD_IDS.forEach(function (id) {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.value = state[id];
+          el.addEventListener('input', function () {
+            state[id] = el.value;
+            updateUI();
+          });
+        });
+
+        // Campos editáveis do canal ativo
+        const comissaoEl = document.getElementById('canalComissao');
+        const fixoEl = document.getElementById('canalFixo');
+
+        function syncChannelInputs() {
+          const active = state.channels[state.activeChannel];
+          if (comissaoEl && active) comissaoEl.value = active.comissao;
+          if (fixoEl && active) fixoEl.value = active.fixo;
+        }
+
+        syncChannelInputs();
+
+        if (comissaoEl) {
+          comissaoEl.addEventListener('input', function () {
+            state.channels[state.activeChannel].comissao = comissaoEl.value;
+            updateUI();
+          });
+        }
+
+        if (fixoEl) {
+          fixoEl.addEventListener('input', function () {
+            state.channels[state.activeChannel].fixo = fixoEl.value;
+            updateUI();
+          });
+        }
+
+        // Abas de canais
+        document.querySelectorAll('.channel-tab').forEach(function (tab) {
+          tab.addEventListener('click', function () {
+            const key = tab.getAttribute('data-channel');
+            if (CHANNEL_KEYS.includes(key)) {
+              state.activeChannel = key;
+              syncChannelInputs();
+              updateUI();
+            }
+          });
+        });
+
+        // Botão adicionar filamento
+        const addBtn = document.getElementById('btn-add-filament');
+        if (addBtn) {
+          addBtn.addEventListener('click', function () {
+            const nextPreset = FILAMENT_COLOR_PRESETS[state.filaments.length % FILAMENT_COLOR_PRESETS.length];
+            state.filaments.push({
+              material: 'pla',
+              peso: '',
+              precoKg: String(getMaterialInfo('pla').preco),
+              customPrice: false,
+              colorHex: nextPreset.hex,
+              colorName: nextPreset.name,
+            });
+            renderFilaments();
+            updateUI();
+          });
+        }
+
+        // Acordeão de configurações avançadas
+        const accToggle = document.getElementById('accordion-toggle');
+        const accBody = document.getElementById('accordion-body');
+        const accIcon = document.getElementById('accordion-icon');
+        if (accToggle && accBody && accIcon) {
+          accToggle.addEventListener('click', function () {
+            const isOpen = accBody.classList.toggle('open');
+            accIcon.style.transform = isOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+          });
+        }
+
+        // Botão copiar orçamento
+        const copyBtn = document.getElementById('btn-copy');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', handleCopyQuote);
+        }
+      }
+
+      // Inicializa a aplicação
+      renderFilaments();
+      bindEvents();
+      updateUI();
+    });
+  </script>
+</body>
+</html>
+```
